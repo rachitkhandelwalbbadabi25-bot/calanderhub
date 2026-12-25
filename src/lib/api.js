@@ -5,6 +5,7 @@ import {
   GoogleAuthProvider,
   signOut,
   onAuthStateChanged,
+  updatePassword,
 } from 'firebase/auth';
 import {
   collection,
@@ -351,7 +352,15 @@ export function subscribeToAuth(callback) {
   });
 }
 
-export async function updateOwnProfile(currentUser, { name, title, department }) {
+export async function updateOwnProfile(currentUser, { name, title, department, newPassword }) {
+  if (newPassword && String(newPassword).trim().length > 0) {
+    if (String(newPassword).trim().length < 6) {
+      throw new Error('New password must be at least 6 characters.');
+    }
+    if (auth?.currentUser) {
+      await updatePassword(auth.currentUser, String(newPassword).trim());
+    }
+  }
   const cleanDept = department === 'Media' ? 'Media' : 'Operations';
   const nextRole =
     currentUser.role === 'gs_control' || currentUser.role === 'core_council'

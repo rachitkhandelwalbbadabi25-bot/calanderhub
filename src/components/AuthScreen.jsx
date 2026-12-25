@@ -2,59 +2,6 @@ import React, { useState } from 'react';
 import { CalendarDays, Lock, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
 import { loginWithId, signUpMember } from '../lib/api';
 import { isFirebaseConfigured } from '../lib/firebase';
-import { COUNCIL_STARTER_PASS } from '../lib/roster';
-
-const QUICK_ACCOUNTS = [
-  {
-    label: 'Rachit Khandelwal (Admin)',
-    role: 'Full Access',
-    username: 'rachit.khandelwal_bba.dabi25@gla.ac.in',
-    pass: COUNCIL_STARTER_PASS,
-    dot: 'bg-indigo-600',
-  },
-  {
-    label: 'Nrisingha Das (GS)',
-    role: 'GS Control',
-    username: 'nkdasgog.mayapur@gmail.com',
-    pass: COUNCIL_STARTER_PASS,
-    dot: 'bg-indigo-600',
-  },
-  {
-    label: 'Aditya Chauhan (President)',
-    role: 'Core Council',
-    username: 'adityachauhan6621@gmail.com',
-    pass: COUNCIL_STARTER_PASS,
-    dot: 'bg-amber-500',
-  },
-  {
-    label: 'Brajika Poudel (Treasurer)',
-    role: 'Core Council',
-    username: 'brajikap@gmail.com',
-    pass: COUNCIL_STARTER_PASS,
-    dot: 'bg-amber-500',
-  },
-  {
-    label: "Sushmita Ma'am",
-    role: 'GS Control',
-    username: 'sushmita',
-    pass: 'admin123',
-    dot: 'bg-violet-600',
-  },
-  {
-    label: 'Vidhi Bathija (Media)',
-    role: 'Media',
-    username: 'vidhi.bathija_mba.h26@gla.ac.in',
-    pass: COUNCIL_STARTER_PASS,
-    dot: 'bg-rose-500',
-  },
-  {
-    label: 'Bansham Gupta (Ops)',
-    role: 'Operations',
-    username: 'bansham.gupta_bba.ms26@gla.ac.in',
-    pass: COUNCIL_STARTER_PASS,
-    dot: 'bg-sky-500',
-  },
-];
 
 export default function AuthScreen({ onAuthenticated }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
@@ -81,13 +28,6 @@ export default function AuthScreen({ onAuthenticated }) {
     } finally {
       setLoading(false);
     }
-  }
-
-  function fillDemo(acc) {
-    setMode('signin');
-    setUsername(acc.username);
-    setPassword(acc.pass);
-    setError('');
   }
 
   return (
@@ -120,12 +60,12 @@ export default function AuthScreen({ onAuthenticated }) {
 
           <div className="mb-6">
             <h2 className="font-display text-2xl font-bold text-zinc-950">
-              {mode === 'signin' ? 'Sign in' : 'Activate / Create ID'}
+              {mode === 'signin' ? 'Sign in' : 'Create / Activate ID'}
             </h2>
             <p className="text-xs text-zinc-500 mt-1">
               {mode === 'signin'
-                ? 'Council members: sign in with your official Email ID (starter pass: nhrdn2026).'
-                : 'Your role & capabilities are auto-assigned from the NHRDN 2026 directory.'}
+                ? 'Sign in with your registered council Email ID and private password.'
+                : 'Use your official NHRDN Email ID and set your own private password.'}
             </p>
           </div>
 
@@ -246,30 +186,10 @@ export default function AuthScreen({ onAuthenticated }) {
               disabled={loading || !isFirebaseConfigured}
               className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm flex items-center justify-center gap-2 transition disabled:opacity-60 cursor-pointer shadow-xs"
             >
-              {loading ? 'Authenticating...' : mode === 'signin' ? 'Continue' : 'Create Account'}
+              {loading ? 'Authenticating...' : mode === 'signin' ? 'Sign In' : 'Create Account'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-
-          {/* Mobile Quick-Fill Credentials */}
-          <div className="mt-6 pt-5 border-t border-zinc-200 lg:hidden">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2.5">
-              Quick-fill council login
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.username}
-                  type="button"
-                  onClick={() => fillDemo(acc)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-[11px] font-medium text-zinc-800 transition cursor-pointer"
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${acc.dot}`} />
-                  <span>{acc.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
@@ -343,25 +263,9 @@ export default function AuthScreen({ onAuthenticated }) {
           </div>
         </div>
 
-        {/* Desktop Quick-Fill Role Bar */}
-        <div className="hidden lg:block mt-10 pt-6 border-t border-zinc-200/80">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-3">
-            Quick-fill council credentials (starter pass: <code className="font-mono text-zinc-600">nhrdn2026</code>)
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {QUICK_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.username}
-                type="button"
-                onClick={() => fillDemo(acc)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 hover:border-zinc-300 text-xs font-medium text-zinc-800 transition cursor-pointer"
-              >
-                <span className={`w-2 h-2 rounded-full ${acc.dot}`} />
-                <span>{acc.label}</span>
-                <span className="text-[10px] text-zinc-400">({acc.role})</span>
-              </button>
-            ))}
-          </div>
+        <div className="mt-8 pt-5 border-t border-zinc-200/80 text-xs text-zinc-500">
+          First time here? Switch to <strong className="text-zinc-800">Sign Up</strong>, enter your official
+          council Email ID, and set your own private password. Your council role is assigned automatically.
         </div>
       </div>
     </div>
