@@ -103,6 +103,16 @@ async function seedInitialEventsIfEmpty(user) {
   }
 }
 
+function formatAuthError(err) {
+  if (err?.code === 'auth/operation-not-allowed') {
+    return 'Email/Password sign-in is disabled in Firebase. Open Firebase Console → Authentication → Sign-in method → Enable "Email/Password" and Save.';
+  }
+  if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password') {
+    return 'Incorrect password for this Email ID.';
+  }
+  return err?.message || 'Authentication failed.';
+}
+
 export async function loginWithId(usernameOrEmail, password) {
   if (!isFirebaseConfigured) {
     throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env.local or Vercel.');
@@ -115,13 +125,20 @@ export async function loginWithId(usernameOrEmail, password) {
   try {
     cred = await signInWithEmailAndPassword(auth, email, password);
   } catch (err) {
+    if (err?.code === 'auth/operation-not-allowed') {
+      throw new Error(formatAuthError(err));
+    }
     // Auto-provision official NHRDN roster members on first login with starter password (or admin123 for Sushmita Ma'am)
     const isValidStarter =
       rosterEntry &&
       (password === COUNCIL_STARTER_PASS || (rosterEntry.email === 'sushmita@councilflow.app' && password === 'admin123'));
 
     if (isValidStarter) {
-      cred = await createUserWithEmailAndPassword(auth, email, password);
+      try {
+        cred = await createUserWithEmailAndPassword(auth, email, password);
+      } catch (createErr) {
+        throw new Error(formatAuthError(createErr));
+      }
       const profile = {
         id: cred.user.uid,
         username: shortId,
@@ -139,7 +156,7 @@ export async function loginWithId(usernameOrEmail, password) {
       await seedInitialEventsIfEmpty(profile);
       return profile;
     }
-    throw new Error(err.message || 'Invalid Email / User ID or password.');
+    throw new Error(formatAuthError(err));
   }
 
   const userSnap = await getDoc(doc(db, 'users', cred.user.uid));
@@ -175,7 +192,12 @@ export async function signUpMember({ username, password, name, department, title
   const chosenDept = rosterEntry?.department || (department === 'Operations' ? 'Operations' : 'Media');
   const assignedRole = rosterEntry?.role || (chosenDept === 'Operations' ? 'operations' : 'media');
 
-  const cred = await createUserWithEmailAndPassword(auth, email, password);
+  let cred;
+  try {
+    cred = await createUserWithEmailAndPassword(auth, email, password);
+  } catch (err) {
+    throw new Error(formatAuthError(err));
+  }
   const profile = {
     id: cred.user.uid,
     username: cleanUsername,
