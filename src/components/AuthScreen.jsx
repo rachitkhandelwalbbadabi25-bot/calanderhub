@@ -35,7 +35,7 @@ export default function AuthScreen({ onAuthenticated }) {
     setLoading(true);
     try {
       const user = await loginWithGoogle();
-      onAuthenticated(user);
+      if (user) onAuthenticated(user);
     } catch (err) {
       setError(err.message);
     } finally {

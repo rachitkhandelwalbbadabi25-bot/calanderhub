@@ -2,6 +2,8 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   GoogleAuthProvider,
   signOut,
   onAuthStateChanged,
@@ -236,6 +238,20 @@ export async function signUpMember({ username, password, name, department, title
   return profile;
 }
 
+export async function completeGoogleRedirectIfPending() {
+  if (!isFirebaseConfigured || !auth) return;
+  try {
+    const cred = await getRedirectResult(auth);
+    if (!cred) return;
+    const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+    if (oauthCred?.accessToken) {
+      setGoogleCalendarToken(oauthCred.accessToken);
+    }
+  } catch (err) {
+    console.error('Google redirect completion error:', err);
+  }
+}
+
 export async function loginWithGoogle() {
   if (!isFirebaseConfigured) {
     throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env.local or Vercel.');
@@ -243,7 +259,19 @@ export async function loginWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.addScope('https://www.googleapis.com/auth/calendar.events');
   provider.setCustomParameters({ prompt: 'select_account' });
-  const cred = await signInWithPopup(auth, provider);
+  let cred;
+  try {
+    cred = await signInWithPopup(auth, provider);
+  } catch (err) {
+    if (
+      err?.code === 'auth/popup-blocked' ||
+      err?.code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw new Error(formatAuthError(err));
+  }
   const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
   if (oauthCred?.accessToken) {
     setGoogleCalendarToken(oauthCred.accessToken);

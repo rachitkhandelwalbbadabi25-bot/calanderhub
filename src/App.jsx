@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   subscribeToAuth,
+  completeGoogleRedirectIfPending,
   subscribeToEvents,
   subscribeToGSReport,
   createCalendarEvent,
@@ -130,6 +131,7 @@ export default function App() {
   const [savingProfile, setSavingProfile] = useState(false);
 
   useEffect(() => {
+    completeGoogleRedirectIfPending();
     const unsub = subscribeToAuth((u) => {
       setUser(u);
       setAuthChecked(true);
