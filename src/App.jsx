@@ -11,6 +11,7 @@ import {
   Menu,
   X,
   Pencil,
+  Bell,
 } from 'lucide-react';
 import {
   subscribeToAuth,
@@ -117,6 +118,7 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [quickAddDate, setQuickAddDate] = useState(null);
+  const [syncNotice, setSyncNotice] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileForm, setProfileForm] = useState({
     name: '',
@@ -168,13 +170,39 @@ export default function App() {
     setMobileMenuOpen(false);
   }
 
-  async function handleSaveEvent(formData, eventId) {
+  async function handleSaveEvent(formData, eventId, syncOptions) {
+    setSyncNotice('');
     if (eventId && selectedEvent) {
       await updateCalendarEvent(eventId, formData, selectedEvent, user);
     } else {
-      await createCalendarEvent(formData, user);
+      const res = await createCalendarEvent(formData, user, syncOptions);
+      if (syncOptions?.syncGoogleCalendar) {
+        if (res?.googleResult?.synced) {
+          setSyncNotice(
+            `Google Calendar invites sent to ${res.googleResult.attendeeCount} members (24h & 2h reminders set).`
+          );
+        } else if (res?.googleResult?.error) {
+          setSyncNotice(
+            `Saved to CouncilFlow! Google Calendar auto-invite skipped: ${res.googleResult.error}`
+          );
+        }
+      }
     }
   }
+
+  const upcomingAlerts = useMemo(() => {
+    const now = Date.now();
+    const oneDayMs = 24 * 60 * 60 * 1000;
+    return events
+      .filter((ev) => ev.status !== 'Completed' && ev.date)
+      .map((ev) => {
+        const dt = new Date(`${ev.date}T${ev.startTime || '10:00'}:00`);
+        const diffMs = dt.getTime() - now;
+        return { ...ev, diffMs };
+      })
+      .filter((ev) => ev.diffMs > -3600000 && ev.diffMs <= oneDayMs)
+      .sort((a, b) => a.diffMs - b.diffMs);
+  }, [events]);
 
   async function handleDeleteEvent(eventId) {
     if (selectedEvent && selectedEvent.id === eventId) {
@@ -578,7 +606,56 @@ export default function App() {
               </div>
             </header>
 
-            <main className="p-3.5 sm:p-6 flex-1">
+            <main className="p-3.5 sm:p-6 flex-1 space-y-3.5">
+              {syncNotice && (
+                <div className="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-2.5 text-xs text-indigo-900 flex items-center justify-between gap-2">
+                  <span>{syncNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSyncNotice('')}
+                    className="text-indigo-600 font-semibold hover:underline shrink-0 cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
+
+              {upcomingAlerts.length > 0 && (
+                <div className="rounded-xl bg-white border border-zinc-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-zinc-900 shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center">
+                      <Bell className="w-3.5 h-3.5" />
+                    </span>
+                    Upcoming (Next 24h)
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 flex-1">
+                    {upcomingAlerts.slice(0, 3).map((ev) => {
+                      const hoursLeft = Math.max(0, Math.round(ev.diffMs / 3600000));
+                      const isUrgent = hoursLeft <= 2;
+                      return (
+                        <button
+                          key={ev.id}
+                          type="button"
+                          onClick={() => {
+                            setSelectedEvent(ev);
+                            setQuickAddDate(null);
+                            setModalOpen(true);
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition cursor-pointer ${
+                            isUrgent
+                              ? 'bg-rose-50 border-rose-200 text-rose-800 hover:bg-rose-100'
+                              : 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
+                          }`}
+                        >
+                          <span>{isUrgent ? `In ${hoursLeft}h` : `${ev.date} ${ev.startTime}`}</span>
+                          <span className="truncate max-w-[160px]">{ev.title}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <CalendarGrid
                 viewMode={viewMode}
                 currentDate={currentDate}

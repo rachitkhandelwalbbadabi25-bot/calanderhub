@@ -1,10 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trash2, Lock, Clock, MapPin, User, History } from 'lucide-react';
+import { X, Trash2, Lock, Clock, MapPin, User, History, Bell, CalendarPlus, Download } from 'lucide-react';
 import {
   DEPARTMENT_META,
   canUserEditDepartment,
   getAllowedCreateDepartments,
+  connectGoogleCalendarScope,
 } from '../lib/api';
+import {
+  getGoogleCalendarToken,
+  buildGoogleCalendarTemplateUrl,
+  downloadEventIcs,
+} from '../lib/googleCalendar';
 
 export default function EventModal({
   isOpen,
@@ -35,6 +41,10 @@ export default function EventModal({
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [syncGoogleCalendar, setSyncGoogleCalendar] = useState(true);
+  const [notifyScope, setNotifyScope] = useState('track'); // 'track' | 'all'
+  const [hasGcalToken, setHasGcalToken] = useState(Boolean(getGoogleCalendarToken()));
+  const [connectingGcal, setConnectingGcal] = useState(false);
 
   useEffect(() => {
     if (event) {
@@ -65,11 +75,26 @@ export default function EventModal({
       });
     }
     setError('');
+    setHasGcalToken(Boolean(getGoogleCalendarToken()));
   }, [event, defaultDate, isOpen]);
 
   if (!isOpen) return null;
 
   const deptMeta = DEPARTMENT_META[form.department] || DEPARTMENT_META.Media;
+
+  async function handleConnectGcal() {
+    setConnectingGcal(true);
+    setError('');
+    try {
+      await connectGoogleCalendarScope();
+      setHasGcalToken(true);
+      setSyncGoogleCalendar(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setConnectingGcal(false);
+    }
+  }
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -77,7 +102,10 @@ export default function EventModal({
     setSaving(true);
     setError('');
     try {
-      await onSave(form, event?.id);
+      await onSave(form, event?.id, {
+        syncGoogleCalendar: !isEditing && syncGoogleCalendar,
+        notifyScope,
+      });
       onClose();
     } catch (err) {
       setError(err.message);
@@ -135,8 +163,8 @@ export default function EventModal({
             <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
               <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
               <p>
-                Everyone sees the shared calendar, but only <strong>{event?.department}</strong> members,{' '}
-                <strong>Core Council</strong>, or <strong>GS Control</strong> can modify this event.
+                View-only access. Only <strong>Rachit</strong>, <strong>Vaishnavi</strong>, and{' '}
+                <strong>Nrisingha</strong> can add or edit tasks on the shared calendar.
               </p>
             </div>
           )}
@@ -280,16 +308,90 @@ export default function EventModal({
               />
             </div>
 
+            {!isEditing && canEdit && (
+              <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={syncGoogleCalendar}
+                      onChange={(e) => setSyncGoogleCalendar(e.target.checked)}
+                      className="mt-0.5 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="text-xs text-indigo-950 leading-snug">
+                      <strong className="inline-flex items-center gap-1">
+                        <Bell className="w-3.5 h-3.5 text-indigo-600" />
+                        Notify via Google Calendar (24h &amp; 2h before)
+                      </strong>
+                      <span className="block text-[11px] text-indigo-700/90 mt-0.5">
+                        Sends Google Calendar invites with 1-day and 2-hour reminders.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+
+                {syncGoogleCalendar && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-indigo-200/60">
+                    <select
+                      value={notifyScope}
+                      onChange={(e) => setNotifyScope(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-[11px] font-medium text-zinc-800"
+                    >
+                      <option value="track">Notify {form.department} + Core Council</option>
+                      <option value="all">Notify Entire Council (All Members)</option>
+                    </select>
+
+                    {!hasGcalToken ? (
+                      <button
+                        type="button"
+                        disabled={connectingGcal}
+                        onClick={handleConnectGcal}
+                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold transition cursor-pointer disabled:opacity-60"
+                      >
+                        {connectingGcal ? 'Connecting...' : 'Connect Google Calendar'}
+                      </button>
+                    ) : (
+                      <span className="text-[11px] font-semibold text-emerald-700">
+                        ✓ Google Calendar Connected
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {isEditing && (
-              <div className="px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200/80 text-[11px] text-zinc-600 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1">
-                  <History className="w-3 h-3 text-indigo-600" />
-                  Created by <strong className="text-zinc-900">{event.createdByName}</strong>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="w-3 h-3 text-zinc-400" />
-                  Last edit: <strong className="text-zinc-900">{event.updatedByName}</strong>
-                </span>
+              <div className="space-y-2.5">
+                <div className="px-3 py-2 rounded-lg bg-zinc-50 border border-zinc-200/80 text-[11px] text-zinc-600 flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1">
+                    <History className="w-3 h-3 text-indigo-600" />
+                    Created by <strong className="text-zinc-900">{event.createdByName}</strong>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="w-3 h-3 text-zinc-400" />
+                    Last edit: <strong className="text-zinc-900">{event.updatedByName}</strong>
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={event.googleEventLink || buildGoogleCalendarTemplateUrl(event)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5" />
+                    {event.googleSynced ? 'View in Google Calendar' : 'Add to Google Calendar'}
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => downloadEventIcs(event)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Reminder (.ics 24h &amp; 2h)
+                  </button>
+                </div>
               </div>
             )}
 

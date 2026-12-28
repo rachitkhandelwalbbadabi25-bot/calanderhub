@@ -14,11 +14,12 @@ service cloud.firestore {
       return u.role == 'gs_control' || u.role == 'core_council' || u.gsControl == true;
     }
 
-    function canEditDept(dept) {
-      let u = currentUserDoc();
-      return isHighPrivilege()
-        || (u.role == 'media' && dept == 'Media')
-        || (u.role == 'operations' && dept == 'Operations');
+    function isAuthorizedCalendarEditor() {
+      let email = request.auth.token.email;
+      return email == 'rachit.khandelwal_bba.dabi25@gla.ac.in'
+        || email == 'rrachitkhandelwal8@gmail.com'
+        || email == 'vaishnavi.sharma_bba.dabi26@gla.ac.in'
+        || email == 'nkdasgog.mayapur@gmail.com';
     }
 
     match /users/{userId} {
@@ -29,11 +30,7 @@ service cloud.firestore {
 
     match /events/{eventId} {
       allow read: if isSignedIn();
-      allow create: if isSignedIn() && canEditDept(request.resource.data.department);
-      allow update: if isSignedIn()
-        && canEditDept(resource.data.department)
-        && canEditDept(request.resource.data.department);
-      allow delete: if isSignedIn() && canEditDept(resource.data.department);
+      allow create, update, delete: if isSignedIn() && isAuthorizedCalendarEditor();
     }
 
     match /auditLogs/{logId} {

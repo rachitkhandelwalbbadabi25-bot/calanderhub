@@ -22,7 +22,12 @@ import {
   limit,
 } from 'firebase/firestore';
 import { auth, db, isFirebaseConfigured } from './firebase';
-import { findRosterMember, COUNCIL_STARTER_PASS } from './roster';
+import { findRosterMember, isCalendarEditorEmail, COUNCIL_STARTER_PASS } from './roster';
+import {
+  createGoogleCalendarInvite,
+  getGoogleCalendarToken,
+  setGoogleCalendarToken,
+} from './googleCalendar';
 
 export function toAuthEmail(input) {
   const clean = String(input || '').trim().toLowerCase();
@@ -236,8 +241,13 @@ export async function loginWithGoogle() {
     throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env.local or Vercel.');
   }
   const provider = new GoogleAuthProvider();
+  provider.addScope('https://www.googleapis.com/auth/calendar.events');
   provider.setCustomParameters({ prompt: 'select_account' });
   const cred = await signInWithPopup(auth, provider);
+  const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+  if (oauthCred?.accessToken) {
+    setGoogleCalendarToken(oauthCred.accessToken);
+  }
   const fbUser = cred.user;
   const email = (fbUser.email || '').toLowerCase();
   const shortId = email.split('@')[0];
@@ -402,13 +412,50 @@ export function subscribeToEvents(callback, onError) {
   );
 }
 
-export async function createCalendarEvent(formData, user) {
-  if (!canUserEditDepartment(user, formData.department)) {
-    throw new Error(`Permission denied: ${user.department} cannot create ${formData.department} events.`);
+export async function connectGoogleCalendarScope() {
+  if (!isFirebaseConfigured || !auth) {
+    throw new Error('Firebase is not configured.');
   }
+  const provider = new GoogleAuthProvider();
+  provider.addScope('https://www.googleapis.com/auth/calendar.events');
+  provider.setCustomParameters({ prompt: 'consent' });
+  const cred = await signInWithPopup(auth, provider);
+  const oauthCred = GoogleAuthProvider.credentialFromResult(cred);
+  if (!oauthCred?.accessToken) {
+    throw new Error('Could not obtain Google Calendar permission token.');
+  }
+  setGoogleCalendarToken(oauthCred.accessToken);
+  return oauthCred.accessToken;
+}
+
+export async function createCalendarEvent(formData, user, options = {}) {
+  if (!canUserEditCalendar(user)) {
+    throw new Error('Permission denied: Only Rachit, Vaishnavi, and Nrisingha can add tasks to the calendar.');
+  }
+
+  let googleResult = { synced: false };
+  if (options.syncGoogleCalendar) {
+    const token = getGoogleCalendarToken();
+    if (token) {
+      try {
+        googleResult = await createGoogleCalendarInvite(
+          formData,
+          token,
+          options.notifyScope || 'track'
+        );
+      } catch (err) {
+        googleResult = { synced: false, error: err.message };
+      }
+    } else {
+      googleResult = { synced: false, error: 'Google Calendar not connected (signed in without Calendar scope).' };
+    }
+  }
+
   const now = new Date().toISOString();
   const payload = {
     ...formData,
+    googleEventLink: googleResult.googleEventLink || '',
+    googleSynced: Boolean(googleResult.synced),
     createdBy: user.id,
     createdByName: user.name,
     updatedBy: user.id,
@@ -426,8 +473,12 @@ export async function createCalendarEvent(formData, user) {
     targetId: ref.id,
     targetTitle: formData.title,
     department: formData.department,
-    details: `Scheduled for ${formData.date} (${formData.startTime}–${formData.endTime}) • Priority: ${formData.priority}`,
+    details: `Scheduled for ${formData.date} (${formData.startTime}–${formData.endTime}) • Priority: ${formData.priority}${
+      googleResult.synced ? ` • Google Calendar invites sent (${googleResult.attendeeCount})` : ''
+    }`,
   });
+
+  return { id: ref.id, googleResult };
 }
 
 export async function updateCalendarEvent(eventId, formData, existingEvent, user) {
@@ -586,22 +637,16 @@ export function hasGSControlAccess(user) {
   return user.role === 'gs_control' || user.role === 'core_council' || Boolean(user.gsControl);
 }
 
-export function canUserEditDepartment(user, department) {
+export function canUserEditCalendar(user) {
   if (!user) return false;
-  if (user.role === 'core_council' || user.role === 'gs_control' || user.gsControl) {
-    return true;
-  }
-  if (user.role === 'media' && department === 'Media') return true;
-  if (user.role === 'operations' && department === 'Operations') return true;
-  return false;
+  return isCalendarEditorEmail(user.email || user.username);
+}
+
+export function canUserEditDepartment(user, _department) {
+  return canUserEditCalendar(user);
 }
 
 export function getAllowedCreateDepartments(user) {
-  if (!user) return [];
-  if (user.role === 'core_council' || user.role === 'gs_control' || user.gsControl) {
-    return ['Media', 'Operations', 'Core Council'];
-  }
-  if (user.role === 'media') return ['Media'];
-  if (user.role === 'operations') return ['Operations'];
-  return [];
+  if (!canUserEditCalendar(user)) return [];
+  return ['Media', 'Operations', 'Core Council'];
 }

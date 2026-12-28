@@ -372,6 +372,19 @@ export const COUNCIL_ROSTER = [
 
 export const COUNCIL_STARTER_PASS = 'nhrdn2026';
 
+// Only these 3 council members can add/edit/delete events on the shared calendar
+export const AUTHORIZED_CALENDAR_EDITORS = [
+  'rachit.khandelwal_bba.dabi25@gla.ac.in',
+  'rrachitkhandelwal8@gmail.com',
+  'vaishnavi.sharma_bba.dabi26@gla.ac.in',
+  'nkdasgog.mayapur@gmail.com',
+];
+
+export function isCalendarEditorEmail(email) {
+  const clean = String(email || '').trim().toLowerCase();
+  return AUTHORIZED_CALENDAR_EDITORS.includes(clean);
+}
+
 export function findRosterMember(emailOrId) {
   const clean = String(emailOrId || '').trim().toLowerCase();
   return COUNCIL_ROSTER.find(
