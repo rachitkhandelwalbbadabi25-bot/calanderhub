@@ -257,7 +257,6 @@ export async function loginWithGoogle() {
     throw new Error('Firebase is not configured. Add VITE_FIREBASE_* keys to .env.local or Vercel.');
   }
   const provider = new GoogleAuthProvider();
-  provider.addScope('https://www.googleapis.com/auth/calendar.events');
   provider.setCustomParameters({ prompt: 'select_account' });
   let cred;
   try {
