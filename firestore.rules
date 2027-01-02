@@ -5,6 +5,40 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isAllowedCouncilMember() {
+      return request.auth.token.email in [
+        'sushmita@councilflow.app',
+        'adityachauhan6621@gmail.com',
+        'samarth.bansal_mba.h25@gla.ac.in',
+        'diya.khemani_mba.ba25@gla.ac.in',
+        'ayush.chaturvedi_mba25@gla.ac.in',
+        'nkdasgog.mayapur@gmail.com',
+        'brajikap@gmail.com',
+        'palak.mukherjee_mba26@gla.ac.in',
+        'harsh.singh3_bba26@gla.ac.in',
+        'vidhi.bathija_mba.h26@gla.ac.in',
+        'krishna.gupta_mba.h26@gla.ac.in',
+        'vaishnavi.sharma_bba.dabi26@gla.ac.in',
+        'bhavya.vishnoi_bba.dabi26@gla.ac.in',
+        'sandhya.verma_mba.h26@gla.ac.in',
+        'sabhyata.nupur_mba26@gla.ac.in',
+        'antima.agrawal_bba.dabi26@gla.ac.in',
+        'atharva.bhardwaj_bba.dabi26@gla.ac.in',
+        'bansham.gupta_bba.ms26@gla.ac.in',
+        'kajal.gla_mba.h26@gla.ac.in',
+        'madhvi.mishra_bba.dabi25@gla.ac.in',
+        'parth.sarkar_bba.ms26@gla.ac.in',
+        'rachit.khandelwal_bba.dabi25@gla.ac.in',
+        'rrachitkhandelwal8@gmail.com',
+        'bhoomi.pathak_mba.fmb26@gla.ac.in',
+        'piyush.goswami_bba.dabi26@gla.ac.in',
+        'gargie.agarwal_mba26@gla.ac.in',
+        'aditya.garg_mba.h26@gla.ac.in',
+        'shauryaksha.kothari_mba26@gla.ac.in',
+        'singhaastha2608@gmail.com'
+      ];
+    }
+
     function currentUserDoc() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -15,27 +49,28 @@ service cloud.firestore {
     }
 
     function isAuthorizedCalendarEditor() {
-      let email = request.auth.token.email;
-      return email == 'rachit.khandelwal_bba.dabi25@gla.ac.in'
-        || email == 'rrachitkhandelwal8@gmail.com'
-        || email == 'vaishnavi.sharma_bba.dabi26@gla.ac.in'
-        || email == 'nkdasgog.mayapur@gmail.com';
+      return request.auth.token.email in [
+        'rachit.khandelwal_bba.dabi25@gla.ac.in',
+        'rrachitkhandelwal8@gmail.com',
+        'vaishnavi.sharma_bba.dabi26@gla.ac.in',
+        'nkdasgog.mayapur@gmail.com'
+      ];
     }
 
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isSignedIn() && (isHighPrivilege() || request.auth.uid == userId);
+      allow read: if isSignedIn() && isAllowedCouncilMember();
+      allow create: if isSignedIn() && isAllowedCouncilMember() && request.auth.uid == userId;
+      allow update: if isSignedIn() && isAllowedCouncilMember() && (isHighPrivilege() || request.auth.uid == userId);
     }
 
     match /events/{eventId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && isAllowedCouncilMember();
       allow create, update, delete: if isSignedIn() && isAuthorizedCalendarEditor();
     }
 
     match /auditLogs/{logId} {
-      allow read: if isSignedIn() && isHighPrivilege();
-      allow create: if isSignedIn();
+      allow read: if isSignedIn() && isAllowedCouncilMember() && isHighPrivilege();
+      allow create: if isSignedIn() && isAllowedCouncilMember();
     }
   }
 }

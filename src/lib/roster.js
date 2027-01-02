@@ -385,6 +385,10 @@ export function isCalendarEditorEmail(email) {
   return AUTHORIZED_CALENDAR_EDITORS.includes(clean);
 }
 
+export function isAllowedCouncilEmail(emailOrId) {
+  return Boolean(findRosterMember(emailOrId));
+}
+
 export function findRosterMember(emailOrId) {
   const clean = String(emailOrId || '').trim().toLowerCase();
   return COUNCIL_ROSTER.find(

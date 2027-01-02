@@ -128,6 +128,9 @@ export async function loginWithId(usernameOrEmail, password) {
   const email = toAuthEmail(usernameOrEmail);
   const shortId = email.split('@')[0];
   const rosterEntry = findRosterMember(usernameOrEmail) || findRosterMember(email);
+  if (!rosterEntry) {
+    throw new Error('Access Denied: Only authorized NHRDN 2026 council email IDs can sign in.');
+  }
 
   let cred;
   try {
@@ -196,6 +199,9 @@ export async function signUpMember({ username, password, name, department, title
   const email = toAuthEmail(username);
   const cleanUsername = email.split('@')[0];
   const rosterEntry = findRosterMember(username) || findRosterMember(email);
+  if (!rosterEntry) {
+    throw new Error('Access Denied: Only authorized NHRDN 2026 council email IDs can register.');
+  }
 
   const chosenDept = rosterEntry?.department || (department === 'Operations' ? 'Operations' : 'Media');
   const assignedRole = rosterEntry?.role || (chosenDept === 'Operations' ? 'operations' : 'media');
@@ -279,6 +285,10 @@ export async function loginWithGoogle() {
   const email = (fbUser.email || '').toLowerCase();
   const shortId = email.split('@')[0];
   const rosterEntry = findRosterMember(email);
+  if (!rosterEntry) {
+    await signOut(auth);
+    throw new Error(`Access Denied: ${email} is not in the authorized NHRDN 2026 council directory.`);
+  }
 
   const userRef = doc(db, 'users', fbUser.uid);
   try {
@@ -355,6 +365,11 @@ export function subscribeToAuth(callback) {
       return;
     }
     const rosterEntry = findRosterMember(fbUser.email);
+    if (!rosterEntry) {
+      await signOut(auth);
+      callback(null);
+      return;
+    }
     const immediateProfile = {
       id: fbUser.uid,
       username: (fbUser.email || '').split('@')[0],
@@ -617,6 +632,17 @@ export async function updateMemberPermissions(targetUser, updates, actorUser) {
 }
 
 export const DEPARTMENT_META = {
+  Festival: {
+    label: 'Festival / Holiday',
+    shortLabel: 'Festivals',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    pillActive: 'bg-emerald-600 text-white border-emerald-600',
+    eventChip:
+      'bg-emerald-50/95 hover:bg-emerald-100/90 text-emerald-950 border border-emerald-200/70 border-l-[3px] border-l-emerald-500',
+    dot: 'bg-emerald-500',
+    bar: 'bg-emerald-500',
+    strip: 'bg-emerald-500',
+  },
   Media: {
     label: 'Media',
     shortLabel: 'Media',

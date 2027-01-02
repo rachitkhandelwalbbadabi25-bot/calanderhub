@@ -21,11 +21,14 @@ export default function EventModal({
   onSave,
   onDelete,
 }) {
+  const isFestival = Boolean(event?.isFestival);
   const isEditing = Boolean(event?.id);
   const allowedDepts = getAllowedCreateDepartments(currentUser);
-  const canEdit = isEditing
-    ? canUserEditDepartment(currentUser, event.department)
-    : allowedDepts.length > 0;
+  const canEdit = isFestival
+    ? false
+    : isEditing
+      ? canUserEditDepartment(currentUser, event.department)
+      : allowedDepts.length > 0;
 
   const [form, setForm] = useState({
     title: '',
@@ -140,7 +143,7 @@ export default function EventModal({
                 <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-md border ${deptMeta.badge}`}>
                   {deptMeta.label}
                 </span>
-                {!canEdit && (
+                {!canEdit && !isFestival && (
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600 border border-zinc-200">
                     <Lock className="w-3 h-3" /> Read-only
                   </span>
@@ -159,7 +162,7 @@ export default function EventModal({
             </button>
           </div>
 
-          {!canEdit && (
+          {!canEdit && !isFestival && (
             <div className="mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
               <Lock className="w-4 h-4 shrink-0 mt-0.5 text-amber-600" />
               <p>

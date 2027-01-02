@@ -12,6 +12,8 @@ import {
   X,
   Pencil,
   Bell,
+  Archive,
+  Sparkles,
 } from 'lucide-react';
 import {
   subscribeToAuth,
@@ -32,6 +34,8 @@ import AuthScreen from './components/AuthScreen';
 import CalendarGrid from './components/CalendarGrid';
 import EventModal from './components/EventModal';
 import GSControlPanel from './components/GSControlPanel';
+import CompletedArchive from './components/CompletedArchive';
+import { MAJOR_FESTIVALS } from './lib/festivals';
 
 function MiniMonthPicker({ currentDate, onSelectDate }) {
   const year = currentDate.getFullYear();
@@ -115,6 +119,7 @@ export default function App() {
   const [deptFilter, setDeptFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [showFestivals, setShowFestivals] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -251,8 +256,12 @@ export default function App() {
     }
   }
 
+  const calendarSourceEvents = useMemo(() => {
+    return showFestivals ? [...events, ...MAJOR_FESTIVALS] : events;
+  }, [events, showFestivals]);
+
   const filteredEvents = useMemo(() => {
-    return events.filter((ev) => {
+    return calendarSourceEvents.filter((ev) => {
       if (deptFilter !== 'All' && ev.department !== deptFilter) return false;
       if (statusFilter !== 'All' && ev.status !== statusFilter) return false;
       if (searchQuery.trim()) {
@@ -262,7 +271,12 @@ export default function App() {
       }
       return true;
     });
-  }, [events, deptFilter, statusFilter, searchQuery]);
+  }, [calendarSourceEvents, deptFilter, statusFilter, searchQuery]);
+
+  const completedCount = useMemo(
+    () => events.filter((e) => e.status === 'Completed').length,
+    [events]
+  );
 
   function navigateDate(direction) {
     const next = new Date(currentDate);
@@ -346,6 +360,27 @@ export default function App() {
             Shared Calendar
           </button>
 
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('completed');
+              setMobileMenuOpen(false);
+            }}
+            className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              activeTab === 'completed'
+                ? 'bg-emerald-50 text-emerald-800'
+                : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900'
+            }`}
+          >
+            <span className="flex items-center gap-2.5">
+              <Archive className="w-4 h-4 text-emerald-600" />
+              Completed Tasks
+            </span>
+            <span className="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-700 tabular-nums">
+              {completedCount}
+            </span>
+          </button>
+
           {gsAccess && (
             <button
               type="button"
@@ -418,6 +453,26 @@ export default function App() {
               </button>
             );
           })}
+
+          <div className="pt-2 mt-2 border-t border-zinc-100">
+            <button
+              type="button"
+              onClick={() => setShowFestivals((v) => !v)}
+              className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition cursor-pointer"
+            >
+              <span className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                Major Festivals
+              </span>
+              <span
+                className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                  showFestivals ? 'bg-emerald-50 text-emerald-700' : 'bg-zinc-100 text-zinc-500'
+                }`}
+              >
+                {showFestivals ? 'On' : 'Off'}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -542,6 +597,17 @@ export default function App() {
               auditLogs={gsAuditLogs}
               users={gsUsers}
               onOptimisticUserUpdate={handleOptimisticUserUpdate}
+            />
+          </main>
+        ) : activeTab === 'completed' ? (
+          <main className="p-3.5 sm:p-6 max-w-6xl w-full mx-auto">
+            <CompletedArchive
+              events={events}
+              onSelectEvent={(ev) => {
+                setSelectedEvent(ev);
+                setQuickAddDate(null);
+                setModalOpen(true);
+              }}
             />
           </main>
         ) : (
